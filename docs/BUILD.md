@@ -1,6 +1,6 @@
 # Compilar VrSculpting
 
-Ejecuta los comandos desde la raíz del repositorio. El camino verificado usa macOS ARM64. El script Android también contempla Linux x86_64, pendiente de validación. No se necesita un editor de juegos, Gradle ni un proyecto Java.
+Ejecuta los comandos desde la raíz del repositorio. El proyecto se ha compilado en macOS ARM64 y Linux x86_64. La última ronda de pruebas se hizo en Linux. No se necesita un editor de juegos, Gradle ni un proyecto Java.
 
 ## Base
 
@@ -14,6 +14,14 @@ bash tools/test.sh
 ```
 
 Si vas a ejecutar el editor macOS, instala SDL2 con `brew install sdl2` y comprueba `sdl2-config --version`. Ejecuta `bash tools/desktop.sh` o `bash tools/desktop.sh --example`. El binario queda en `build/VrSculpting`. El escritorio usa OpenGL de macOS y una ventana SDL2 con ratón.
+
+En Linux instala las cabeceras de SDL2, zlib y OpenGL ES 3 (paquetes `libsdl2-dev`, `zlib1g-dev` y `libgles-dev` en Debian). Para ejecutar sin pantalla usa un controlador Mesa con EGL y `SDL_VIDEODRIVER=offscreen`. La prueba gráfica usa este modo de forma predeterminada. Si se encuentra Blender en PATH se usa su importador OBJ (probado con 4.3.2). Las pruebas del núcleo siguen sin necesitar SDL, Blender ni Android.
+
+```sh
+bash tools/test.sh
+bash tools/graphics-test.sh
+SDL_VIDEODRIVER=offscreen bash tools/desktop.sh build/sphere.rgba
+```
 
 ## Android ARM64
 

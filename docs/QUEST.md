@@ -23,7 +23,7 @@ Para abrirla más tarde busca VrSculpting entre las aplicaciones de orígenes de
 
 ## Guardar y sacar archivos
 
-**Pieza 01 / 02 / 03** cambia la ranura de destino. No carga el archivo por sí sola. **Guardar** escribe un VRS editable. **Cargar** reemplaza la geometría actual y admite Deshacer. **Exportar OBJ** guarda la geometría visible sin requerir Guardar. La escala de visualización no afecta al OBJ. Cada operación de escritura reemplaza el archivo del mismo tipo en esa ranura sin pedir confirmación.
+**Pieza 01 / 02 / 03** cambia la ranura de destino. No carga el archivo por sí sola. **Guardar** escribe un VRS editable. **Cargar** reemplaza la geometría actual y admite Deshacer. **Exportar OBJ** guarda la geometría visible sin requerir Guardar. La escala de visualización no afecta al OBJ. Si ya existe un archivo del mismo tipo, el panel muestra su nombre. Suelta el gatillo y pulsa **Reemplazar** para sustituirlo o **Cancelar** para conservarlo. Cambiar de ranura también cancela la confirmación. La exportación usa una copia de la malla y la ranura elegida al pulsar. Puedes seguir esculpiendo. Espera **OBJ exportado** antes de sacar el archivo con ADB.
 
 En Quest, al perder el foco de la sesión XR o cerrar de forma ordenada, la app intenta escribir los cambios en `sesion.vrs`. Al abrir, intenta recuperarlo. Una interrupción brusca puede impedirlo. Guarda manualmente las piezas importantes.
 
@@ -36,7 +36,7 @@ adb pull "$D/pieza-1.obj" .
 adb pull "$D" ./respaldo-vrsculpting
 ```
 
-Para restaurar una pieza, cierra la aplicación, confirma que no vas a sobrescribir otra pieza importante y ejecuta `adb push pieza-1.vrs "$D/pieza-1.vrs"`. Abre el editor, selecciona Pieza 01 y pulsa Cargar. El acceso a esa ruta depende del sistema del visor. Si Android solo ofrece almacenamiento interno privado, esta versión carece de un selector de archivos compartido. En macOS los proyectos se guardan en `build/projects/`; cópialos antes de eliminar esa carpeta.
+Para restaurar una pieza, cierra la aplicación, confirma que no vas a sobrescribir otra pieza importante y ejecuta `adb push pieza-1.vrs "$D/pieza-1.vrs"`. Abre el editor, selecciona Pieza 01 y pulsa Cargar. El acceso a esa ruta depende del sistema del visor. Si Android solo ofrece almacenamiento interno privado, esta versión carece de un selector de archivos compartido. En macOS y Linux los proyectos se guardan en `build/projects/`; cópialos antes de eliminar esa carpeta.
 
 ## Diagnóstico
 
@@ -46,7 +46,7 @@ Para restaurar una pieza, cierra la aplicación, confirma que no vas a sobrescri
 | INSTALL_FAILED_UPDATE_INCOMPATIBLE | La app instalada está firmada con otra clave. Usa el mismo almacén. Respalda las piezas antes de considerar una desinstalación, que puede borrar los archivos. |
 | Aparece una ventana plana o se cierra | Captura el registro indicado abajo. Verifica el manifiesto, el cargador de OpenXR y los eventos de sesión. |
 | El panel está desplazado | Mira al frente y pulsa Y. El botón Centrar del panel solo restaura la pieza. |
-| El rayo no aparece | Comprueba el seguimiento del mando derecho y que la app tiene foco. Suelta el agarre izquierdo para esculpir. |
+| El rayo no aparece | Comprueba el seguimiento del mando derecho y que la app tiene foco. Suelta el agarre izquierdo para esculpir. Tras perder el seguimiento o volver del menú, suelta el gatillo derecho y vuelve a pulsarlo. |
 
 ```sh
 adb shell getprop ro.product.model
