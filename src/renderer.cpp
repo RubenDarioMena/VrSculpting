@@ -3,7 +3,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <stdexcept>
 #include <zlib.h>
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__linux__)
 #include <GLES3/gl3.h>
 #define VERSION "#version 300 es\nprecision highp float;\n"
 #else

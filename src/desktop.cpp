@@ -1,8 +1,12 @@
 #include "renderer.hpp"
 #include <SDL.h>
 #include <glm/gtc/matrix_transform.hpp>
+#ifdef __linux__
+#include <GLES3/gl3.h>
+#else
 #define GL_SILENCE_DEPRECATION
 #include <OpenGL/gl3.h>
+#endif
 #include <cstdio>
 using namespace vrs;
 int main(int argc, char **argv) {
@@ -10,9 +14,15 @@ int main(int argc, char **argv) {
     bool capture = argc > (demo ? 2 : 1);
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
         return 1;
+#ifdef __linux__
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+#endif
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     auto window = SDL_CreateWindow(
         "VrSculpting", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, capture ? 1600 : 1200,
