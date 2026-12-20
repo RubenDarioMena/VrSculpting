@@ -28,6 +28,7 @@ class Sculpt {
     Points temp, base;
     std::deque<Points> past, future;
     Hit start;
+    bool changed = false;
     vec3 plane;
     void normals();
     void remember();

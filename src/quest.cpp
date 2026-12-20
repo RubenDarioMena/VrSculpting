@@ -439,6 +439,8 @@ struct Quest {
                 end.layers = &base;
             }
         }
+        if (!end.layerCount && focused)
+            studio.tick({}, 0);
         last = end.displayTime;
         XR(xrEndFrame(session, &end));
     }

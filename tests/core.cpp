@@ -2,6 +2,7 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <set>
@@ -150,6 +151,7 @@ void interaction() {
     assert(s.mesh.p == original);
     in.undo = false;
     in.tracked = true;
+    s.tick(in, dt); // Reacquire tracking with the trigger released.
     auto click = [&](int side, float x, float y) {
         vec3 point =
             vec3(.409f * side, -.018f, -.756f) +
@@ -199,9 +201,20 @@ void interaction() {
     assert(s.pos == start);
     std::cout << "PASS pointer, tracking loss, panels, slot save/load, grip and recenter\n";
 }
+void usability();
 int main() {
+    // Isolate every run, including repeated runs with existing save slots.
+    char path[] = "build/core-XXXXXX";
+    auto dir = mkdtemp(path);
+    assert(dir);
+    auto cwd = std::filesystem::current_path();
+    std::filesystem::current_path(dir);
+    std::filesystem::create_directory("build");
     topology();
     brushes();
     files();
     interaction();
+    usability();
+    std::filesystem::current_path(cwd);
+    std::filesystem::remove_all(dir);
 }

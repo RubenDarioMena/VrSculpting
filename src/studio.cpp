@@ -1,8 +1,10 @@
 #include "studio.hpp"
 #include "atlas.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
+#include <sys/stat.h>
 
 namespace vrs {
 static vec3 rgb(unsigned c) {
@@ -35,7 +37,9 @@ enum Command {
     Slot,
     Home,
     Demo,
-    Color = 20
+    Cancel,
+    Replace,
+    Color
 };
 void Studio::example() {
     mesh.example();
@@ -47,6 +51,8 @@ void Studio::example() {
 }
 void Studio::action(int id) {
     pulse = true;
+    const int pending = pendingWrite;
+    pendingWrite = -1;
     if (id < 6) {
         brush = Brush(id);
         return;
@@ -56,6 +62,34 @@ void Studio::action(int id) {
         return;
     }
     auto prefix = dir + "/pieza-" + std::to_string(slot);
+    if (id == Cancel) {
+        toast("Operación cancelada");
+        return;
+    }
+    if (id == Save || id == Export || id == Replace) {
+        int operation = id == Replace ? pending : id;
+        if (operation != Save && operation != Export)
+            return;
+        bool save = operation == Save;
+        auto path = prefix + (save ? ".vrs" : ".obj");
+        if (id != Replace) {
+            struct stat info;
+            if (stat(path.c_str(), &info) == 0) {
+                pendingWrite = id;
+                timeout = 0;
+                return;
+            }
+            if (errno != ENOENT) {
+                toast("Error al consultar el archivo");
+                return;
+            }
+        }
+        if (save)
+            toast(mesh.save(path) ? "Pieza guardada" : "Error al guardar");
+        else
+            toast(mesh.obj(path) ? "OBJ exportado" : "Error al exportar");
+        return;
+    }
     switch (id) {
     case Demo:
         example();
@@ -87,14 +121,8 @@ void Studio::action(int id) {
         else
             toast("Nada que rehacer");
         break;
-    case Save:
-        toast(mesh.save(prefix + ".vrs") ? "Pieza guardada" : "Error al guardar");
-        break;
     case Load:
         toast(mesh.load(prefix + ".vrs") ? "Pieza cargada" : "Sin archivo válido");
-        break;
-    case Export:
-        toast(mesh.obj(prefix + ".obj") ? "OBJ exportado" : "Error al exportar");
         break;
     case Reset:
         mesh.reset();
@@ -220,11 +248,19 @@ void Studio::layout(bool render) {
     }
     label(16, 262, "ARCHIVO", 11, muted);
     button(Slot, 114, 248, 95, 28, "Pieza 0" + std::to_string(slot));
-    button(Save, 15, 286, 93, 36, "Guardar");
-    button(Load, 116, 286, 93, 36, "Cargar");
-    button(Export, 15, 330, 194, 36, "Exportar OBJ");
-    button(Reset, 15, 374, 93, 37, "Nueva");
-    button(Home, 116, 374, 93, 37, "Centrar");
+    if (pendingWrite != -1) {
+        auto file = "pieza-" + std::to_string(slot) + (pendingWrite == Save ? ".vrs" : ".obj");
+        label(112, 301, "Ya existe " + file, 14, white, true);
+        label(112, 334, "Se perderá la copia anterior", 12, muted, true);
+        button(Cancel, 15, 374, 93, 37, "Cancelar");
+        button(Replace, 116, 374, 93, 37, "Reemplazar");
+    } else {
+        button(Save, 15, 286, 93, 36, "Guardar");
+        button(Load, 116, 286, 93, 36, "Cargar");
+        button(Export, 15, 330, 194, 36, "Exportar OBJ");
+        button(Reset, 15, 374, 93, 37, "Nueva");
+        button(Home, 116, 374, 93, 37, "Centrar");
+    }
     if (!render)
         return;
     place(0, .247f, -.81f, 0, 400, 38);
@@ -252,14 +288,19 @@ void Studio::tick(Input in, float dt) {
     dt = clamp(dt, 0.f, .04f);
     timeout -= dt;
     pulse = false;
-    bool pressed = in.tracked && in.trigger > .14f;
-    bool down = pressed && (!prev.tracked || prev.trigger <= .14f);
     bool manipulating = in.left && in.grip;
-    if (!pressed || manipulating || in.center) {
+    // A held trigger must not become a fresh click when aim or focus returns.
+    if (!in.tracked || manipulating || in.center) {
+        waitForRelease = true;
+        pendingWrite = -1;
+    } else if (in.trigger <= .14f) {
+        waitForRelease = false;
+    }
+    bool pressed = !waitForRelease && in.trigger > .14f;
+    bool down = pressed && prev.trigger <= .14f;
+    if (!pressed) {
         mesh.end();
         held = -1;
-    }
-    if (!pressed) {
         if (in.undo && !prev.undo)
             action(Undo);
         if (in.redo && !prev.redo)
@@ -285,9 +326,10 @@ void Studio::tick(Input in, float dt) {
     distance = in.tracked ? 2.f : 0;
     hover = -1;
     layout(false);
-    if (down && hover >= 0 && !manipulating) {
+    if (down && hover != -1) {
         held = hover;
-        action(hover);
+        if (hover >= 0)
+            action(hover);
     }
     size = clamp(size, .055f, .65f);
     flow = clamp(flow, .05f, 1.f);
@@ -299,6 +341,7 @@ void Studio::tick(Input in, float dt) {
             distance = hit.t * scale;
         if (pressed) {
             if (!mesh.drawing && hit.valid) {
+                pendingWrite = -1;
                 mesh.begin(hit, local);
                 pulse = true;
             }

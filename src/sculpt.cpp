@@ -115,7 +115,7 @@ void Sculpt::reset() {
 void Sculpt::begin(Hit h, Ray r) {
     if (!h.valid || drawing)
         return;
-    remember();
+    changed = false;
     drawing = true;
     start = h;
     plane = r.d;
@@ -136,7 +136,13 @@ void Sculpt::stroke(Brush b, Hit h, Ray r, float radius, float flow, bool mirror
     }
     if (!h.valid)
         return;
-    const auto &source = b == Grab ? past.back() : p;
+    // On the symmetry plane a lateral drag has no unique mirrored side.
+    if (mirror && std::abs(h.p.x) < 1e-6f) {
+        h.p.x = h.n.x = delta.x = 0;
+    }
+    if (b == Grab && dot(delta, delta) < 1e-12f)
+        delta = vec3(0);
+    const auto &source = b == Grab && changed ? past.back() : p;
     temp = source;
     for (size_t i = 0; i < p.size(); i++) {
         vec3 v = source[i];
@@ -180,6 +186,13 @@ void Sculpt::stroke(Brush b, Hit h, Ray r, float radius, float flow, bool mirror
             result.x = v.x * .1f;
         if (dot(result, result) < 16.f)
             temp[i] = result;
+    }
+    // A tap with Grab or an empty stroke must leave Redo intact.
+    if (temp == p)
+        return;
+    if (!changed) {
+        remember();
+        changed = true;
     }
     p.swap(temp);
     normals();

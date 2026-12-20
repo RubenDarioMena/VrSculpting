@@ -39,7 +39,8 @@ struct Studio {
 
   private:
     Input prev;
-    int hover = -1, held = -1;
+    int hover = -1, held = -1, pendingWrite = -1;
+    bool waitForRelease = false;
     float timeout = 0;
     std::string message;
     void layout(bool render);
