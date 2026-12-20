@@ -7,7 +7,7 @@ bt="$sdk/build-tools/35.0.0"
 if [ -z "${JAVA_HOME:-}" ] && [ -d '/Applications/Android Studio.app' ]; then
   export JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home'
 fi
-export PATH="${JAVA_HOME:-/usr}/bin:$PATH"
+if [ -n "${JAVA_HOME:-}" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 case "$(uname -s)" in
   Darwin) host=darwin-x86_64 ;;
   Linux) host=linux-x86_64 ;;
