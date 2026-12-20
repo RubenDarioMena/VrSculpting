@@ -2,6 +2,7 @@
 #include "atlas.hpp"
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <sys/stat.h>
@@ -41,6 +42,36 @@ enum Command {
     Replace,
     Color
 };
+void Studio::prepareExample() {
+    if (preparing())
+        return;
+    exampleFailed = false;
+    try {
+        warmup = std::async(std::launch::async, [] { Sculpt::examplePoints(); });
+    } catch (const std::exception &) {
+        exampleFailed = true;
+    }
+}
+
+void Studio::pollJobs() {
+    using namespace std::chrono_literals;
+    if (preparing() && warmup.wait_for(0ms) == std::future_status::ready) {
+        try {
+            warmup.get();
+        } catch (const std::exception &) {
+            exampleFailed = true;
+        }
+    }
+    if (exporting() && writer.wait_for(0ms) == std::future_status::ready) {
+        try {
+            toast(writer.get() ? "OBJ exportado · Pieza 0" + std::to_string(exportSlot)
+                               : "Error al exportar");
+        } catch (const std::exception &) {
+            toast("Error al exportar");
+        }
+    }
+}
+
 void Studio::example() {
     mesh.example();
     pos = {0, -.015f, -.8f};
@@ -84,10 +115,18 @@ void Studio::action(int id) {
                 return;
             }
         }
-        if (save)
+        if (save) {
             toast(mesh.save(path) ? "Pieza guardada" : "Error al guardar");
-        else
-            toast(mesh.obj(path) ? "OBJ exportado" : "Error al exportar");
+        } else if (!exporting()) {
+            // Own a snapshot, including the destination. Never access Studio on the worker.
+            try {
+                exportSlot = slot;
+                writer = std::async(std::launch::async, Sculpt::writeObj, path, mesh.p, mesh.faces);
+                toast("Exportando · Pieza 0" + std::to_string(exportSlot));
+            } catch (const std::exception &) {
+                toast("Error al exportar");
+            }
+        }
         return;
     }
     switch (id) {
@@ -219,7 +258,9 @@ void Studio::layout(bool render) {
     label(17, 332, "HISTORIAL", 11, muted);
     button(Undo, 15, 347, 93, 36, "Deshacer", false, mesh.canUndo());
     button(Redo, 116, 347, 93, 36, "Rehacer", false, mesh.canRedo());
-    button(Demo, 15, 397, 194, 27, "Ejemplo   ·   Gato");
+    button(Demo, 15, 397, 194, 27,
+           exampleFailed ? "Gato no disponible" : preparing() ? "Preparando gato..." : "Ejemplo   ·   Gato",
+           false, !preparing() && !exampleFailed);
 
     place(.409f, -.018f, -.756f, -.43f, 224, 432);
     box(0, 0, 224, 432, 17, panel);
@@ -257,7 +298,8 @@ void Studio::layout(bool render) {
     } else {
         button(Save, 15, 286, 93, 36, "Guardar");
         button(Load, 116, 286, 93, 36, "Cargar");
-        button(Export, 15, 330, 194, 36, "Exportar OBJ");
+        button(Export, 15, 330, 194, 36, exporting() ? "Exportando..." : "Exportar OBJ", false,
+               !exporting());
         button(Reset, 15, 374, 93, 37, "Nueva");
         button(Home, 116, 374, 93, 37, "Centrar");
     }
@@ -287,6 +329,7 @@ void Studio::layout(bool render) {
 void Studio::tick(Input in, float dt) {
     dt = clamp(dt, 0.f, .04f);
     timeout -= dt;
+    pollJobs();
     pulse = false;
     bool manipulating = in.left && in.grip;
     // A held trigger must not become a fresh click when aim or focus returns.

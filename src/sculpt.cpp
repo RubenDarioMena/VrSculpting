@@ -99,8 +99,12 @@ void Sculpt::restore(std::deque<Points> &from, std::deque<Points> &to) {
     from.pop_back();
     normals();
 }
-void Sculpt::example() {
+const Points &Sculpt::examplePoints() {
     static const Points cat = catStudy();
+    return cat;
+}
+void Sculpt::example() {
+    const auto &cat = examplePoints();
     end();
     remember();
     p = cat;
@@ -239,7 +243,7 @@ bool Sculpt::load(const std::string &path) {
     normals();
     return true;
 }
-bool Sculpt::obj(const std::string &path) const {
+bool Sculpt::writeObj(const std::string &path, const Points &p, const std::vector<uvec3> &faces) {
     FILE *f = fopen((path + ".tmp").c_str(), "wb");
     if (!f)
         return false;

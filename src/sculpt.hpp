@@ -49,9 +49,11 @@ class Sculpt {
     void undo() { restore(past, future); }
     void redo() { restore(future, past); }
     void reset();
+    static const Points &examplePoints();
     void example();
     bool save(const std::string &path) const;
     bool load(const std::string &path);
-    bool obj(const std::string &path) const;
+    static bool writeObj(const std::string &path, const Points &p, const std::vector<uvec3> &faces);
+    bool obj(const std::string &path) const { return writeObj(path, p, faces); }
 };
 } // namespace vrs

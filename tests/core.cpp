@@ -2,6 +2,7 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -213,8 +214,8 @@ int main() {
     topology();
     brushes();
     files();
-    interaction();
     usability();
+    interaction();
     std::filesystem::current_path(cwd);
     std::filesystem::remove_all(dir);
 }

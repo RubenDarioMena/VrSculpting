@@ -36,8 +36,9 @@ int main(int argc, char **argv) {
     Studio studio("build/projects", false);
     if (demo)
         studio.example();
+    else if (!capture)
+        studio.prepareExample();
     Input in;
-    in.tracked = true;
     Uint64 last = SDL_GetPerformanceCounter();
     for (;;) {
         SDL_Event e;
@@ -45,6 +46,8 @@ int main(int argc, char **argv) {
         in.turnZoom = {};
         in.sizeFlow = {};
         while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+                studio.tick({}, 0);
             if (e.type == SDL_QUIT)
                 return 0;
             if (e.type == SDL_MOUSEMOTION && (e.motion.state & SDL_BUTTON_RMASK))
@@ -77,6 +80,7 @@ int main(int argc, char **argv) {
         float aspect = float(w) / h;
         mat4 vp = perspective(2.f * atan(std::max(.46f, .77f / aspect)), aspect, .025f, 20.f);
         in.ray.d = normalize(vec3(inverse(vp) * vec4(2.f * x / w - 1, 1 - 2.f * y / h, 0, 1)));
+        in.tracked = capture || SDL_GetKeyboardFocus() == window;
         in.trigger = float((buttons & SDL_BUTTON_LMASK) != 0);
         auto now = SDL_GetPerformanceCounter();
         float dt = float(now - last) / SDL_GetPerformanceFrequency();

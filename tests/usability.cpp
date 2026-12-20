@@ -1,11 +1,13 @@
 #include "studio.hpp"
 #include <cassert>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <thread>
 
 using namespace vrs;
 namespace fs = std::filesystem;
@@ -22,6 +24,15 @@ struct Session {
     void step(float trigger) {
         in.trigger = trigger;
         s.tick(in, 1.f / 72);
+    }
+    void waitForJobs() {
+        using namespace std::chrono_literals;
+        auto deadline = std::chrono::steady_clock::now() + 30s;
+        while (s.preparing() || s.exporting()) {
+            assert(std::chrono::steady_clock::now() < deadline);
+            std::this_thread::sleep_for(1ms);
+            step(0);
+        }
     }
     void aim(int side, float x, float y) {
         vec3 point =
@@ -135,6 +146,7 @@ void slots() {
     }
     assert(s.slot == 1);
     t.click(1, 100, 348);
+    t.waitForJobs();
     const auto vrs = s.dir + "/pieza-1.vrs", obj = s.dir + "/pieza-1.obj";
     auto sphere = contents(vrs), originalObj = contents(obj);
     t.click(-1, 110, 410);
@@ -160,6 +172,7 @@ void slots() {
     assert(contents(vrs) != sphere && contents(obj) == originalObj);
     t.click(1, 100, 348);
     t.click(1, 160, 390);
+    t.waitForJobs();
     assert(contents(obj) != originalObj);
     t.click(1, 55, 390); // New
     auto blank = s.mesh.p;
@@ -171,6 +184,42 @@ void slots() {
     t.click(-1, 160, 365);
     assert(s.mesh.p == cat);
     std::cout << "PASS three slots, VRS/OBJ cancel and replace, new/load/undo/redo\n";
+}
+
+void jobs() {
+    const std::string dir = "build/jobs";
+    fs::create_directory(dir);
+    Session t;
+    auto &s = t.s;
+    s.dir = dir;
+    s.prepareExample();
+    t.waitForJobs();
+    t.click(-1, 110, 410);
+    assert(s.brush == Smooth);
+    assert(s.mesh.obj(dir + "/expected.obj"));
+    t.aim(1, 100, 348);
+    t.step(1);
+    assert(s.exporting());
+    s.mesh.reset();
+    t.step(0);
+    t.click(1, 145, 260);
+    t.waitForJobs();
+    assert(contents(dir + "/pieza-1.obj") == contents(dir + "/expected.obj"));
+    assert(!fs::exists(dir + "/pieza-2.obj"));
+    fs::create_directory(dir + "/pieza-2.obj.tmp");
+    t.click(1, 100, 348);
+    t.waitForJobs();
+    assert(!fs::exists(dir + "/pieza-2.obj"));
+    fs::remove(dir + "/pieza-2.obj.tmp");
+    {
+        Session closing;
+        closing.s.dir = dir;
+        closing.click(1, 145, 260);
+        closing.click(1, 100, 348);
+    }
+    assert(s.mesh.obj(dir + "/expected.obj"));
+    assert(contents(dir + "/pieza-2.obj") == contents(dir + "/expected.obj"));
+    std::cout << "PASS example preparation, export snapshot, slot change, failure and shutdown\n";
 }
 
 void damagedFiles() {
@@ -244,6 +293,7 @@ void symmetry() {
 } // namespace
 
 void usability() {
+    jobs();
     tracking();
     controls();
     slots();

@@ -275,6 +275,7 @@ struct Quest {
     unsigned saved = 0;
 
     explicit Quest(const std::string &dir) : studio(dir, true) {
+        studio.prepareExample();
         studio.mesh.load(dir + "/sesion.vrs");
         saved = studio.mesh.revision;
     }

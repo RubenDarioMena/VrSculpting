@@ -1,5 +1,6 @@
 #pragma once
 #include "sculpt.hpp"
+#include <future>
 
 namespace vrs {
 struct Input {
@@ -34,10 +35,18 @@ struct Studio {
     std::vector<Quad> ui;
     mat4 model() const;
     void tick(Input in, float dt);
+    void prepareExample();
+    bool preparing() const { return warmup.valid(); }
+    bool exporting() const { return writer.valid(); }
     void example();
     static vec3 clay(int i);
 
   private:
+    std::future<void> warmup;
+    std::future<bool> writer;
+    int exportSlot = 0;
+    bool exampleFailed = false;
+    void pollJobs();
     Input prev;
     int hover = -1, held = -1, pendingWrite = -1;
     bool waitForRelease = false;
